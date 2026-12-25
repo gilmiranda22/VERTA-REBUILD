@@ -1,0 +1,84 @@
+[gd_scene format=3 uid="uid://0a05rmn5ty47"]
+
+[ext_resource type="Script" uid="uid://bvc0yyluii7ku" path="res://scripts/main.gd" id="1_layout"]
+[ext_resource type="Script" path="res://scripts/operation_controller.gd" id="2_operations"]
+
+[node name="Main" type="Node2D" unique_id=2008232138]
+script = ExtResource("1_layout")
+
+[node name="Operations" type="Node2D" parent="."]
+script = ExtResource("2_operations")
+
+[node name="DockPoint" type="Marker2D" parent="Operations"]
+position = Vector2(120, 160)
+
+[node name="PalletStageOrigin" type="Marker2D" parent="Operations"]
+position = Vector2(261, 108)
+
+[node name="InductionPoint" type="Marker2D" parent="Operations"]
+position = Vector2(145, 420)
+
+[node name="InductionDropPointA" type="Marker2D" parent="Operations"]
+position = Vector2(112, 420)
+
+[node name="InductionDropPointB" type="Marker2D" parent="Operations"]
+position = Vector2(190, 420)
+
+[node name="FlowHackAPoint" type="Marker2D" parent="Operations"]
+position = Vector2(105, 286)
+
+[node name="FlowHackBPoint" type="Marker2D" parent="Operations"]
+position = Vector2(105, 336)
+
+[node name="PrinterAPoint" type="Marker2D" parent="Operations"]
+position = Vector2(190, 286)
+
+[node name="PrinterBPoint" type="Marker2D" parent="Operations"]
+position = Vector2(190, 336)
+
+[node name="BeltStartPoint" type="Marker2D" parent="Operations"]
+position = Vector2(255, 358)
+
+[node name="FisherAPoint" type="Marker2D" parent="Operations"]
+position = Vector2(315, 416)
+
+[node name="FisherBPoint" type="Marker2D" parent="Operations"]
+position = Vector2(505, 416)
+
+[node name="FisherCPoint" type="Marker2D" parent="Operations"]
+position = Vector2(695, 416)
+
+[node name="FishingStageAOrigin" type="Marker2D" parent="Operations"]
+position = Vector2(340, 417)
+
+[node name="FishingStageBOrigin" type="Marker2D" parent="Operations"]
+position = Vector2(530, 417)
+
+[node name="FishingStageCOrigin" type="Marker2D" parent="Operations"]
+position = Vector2(720, 417)
+
+[node name="FishingAccessA" type="Marker2D" parent="Operations"]
+position = Vector2(295, 430)
+
+[node name="FishingAccessB" type="Marker2D" parent="Operations"]
+position = Vector2(485, 430)
+
+[node name="FishingAccessC" type="Marker2D" parent="Operations"]
+position = Vector2(675, 430)
+
+[node name="CageAccessA" type="Marker2D" parent="Operations"]
+position = Vector2(345, 480)
+
+[node name="CageAccessB" type="Marker2D" parent="Operations"]
+position = Vector2(550, 480)
+
+[node name="CageAccessC" type="Marker2D" parent="Operations"]
+position = Vector2(755, 480)
+
+[node name="GoalkeeperPoint" type="Marker2D" parent="Operations"]
+position = Vector2(868, 310)
+
+[node name="Actors" type="Node2D" parent="Operations"]
+
+[node name="Obstacles" type="Node2D" parent="Operations"]
+

@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/worker.gd" id="1_worker"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_worker"]
+radius = 7.0
+height = 26.0
+
+[node name="Worker" type="CharacterBody2D"]
+script = ExtResource("1_worker")
+collision_layer = 0
+collision_mask = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CapsuleShape2D_worker")
+
