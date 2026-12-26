@@ -1,84 +1,105 @@
 [gd_scene format=3 uid="uid://0a05rmn5ty47"]
 
 [ext_resource type="Script" uid="uid://bvc0yyluii7ku" path="res://scripts/main.gd" id="1_layout"]
-[ext_resource type="Script" path="res://scripts/operation_controller.gd" id="2_operations"]
+[ext_resource type="Script" uid="uid://cc4b3wstvj1u8" path="res://scripts/operation_controller.gd" id="2_operations"]
+[ext_resource type="Script" uid="uid://cbvuo0w4eplc3" path="res://scripts/hud.gd" id="3_hud"]
 
 [node name="Main" type="Node2D" unique_id=2008232138]
 script = ExtResource("1_layout")
 
-[node name="Operations" type="Node2D" parent="."]
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(640, 360)
+zoom = Vector2(1, 1)
+
+[node name="Operations" type="Node2D" parent="." unique_id=730556492]
 script = ExtResource("2_operations")
 
-[node name="DockPoint" type="Marker2D" parent="Operations"]
-position = Vector2(120, 160)
+[node name="DockPoint" type="Marker2D" parent="Operations" unique_id=1393061017]
+position = Vector2(120, 115)
 
-[node name="PalletStageOrigin" type="Marker2D" parent="Operations"]
-position = Vector2(261, 108)
+[node name="FlowStage1Point" type="Marker2D" parent="Operations"]
+position = Vector2(100, 200)
 
-[node name="InductionPoint" type="Marker2D" parent="Operations"]
-position = Vector2(145, 420)
+[node name="FlowStage2Point" type="Marker2D" parent="Operations"]
+position = Vector2(175, 200)
 
-[node name="InductionDropPointA" type="Marker2D" parent="Operations"]
-position = Vector2(112, 420)
+[node name="FlowStage3Point" type="Marker2D" parent="Operations"]
+position = Vector2(100, 449)
 
-[node name="InductionDropPointB" type="Marker2D" parent="Operations"]
-position = Vector2(190, 420)
+[node name="FlowStage4Point" type="Marker2D" parent="Operations"]
+position = Vector2(175, 449)
 
-[node name="FlowHackAPoint" type="Marker2D" parent="Operations"]
-position = Vector2(105, 286)
+[node name="FlowStage1AccessPoint" type="Marker2D" parent="Operations"]
+position = Vector2(100, 140)
 
-[node name="FlowHackBPoint" type="Marker2D" parent="Operations"]
-position = Vector2(105, 336)
+[node name="FlowStage2AccessPoint" type="Marker2D" parent="Operations"]
+position = Vector2(175, 140)
 
-[node name="PrinterAPoint" type="Marker2D" parent="Operations"]
-position = Vector2(190, 286)
+[node name="FlowStage3AccessPoint" type="Marker2D" parent="Operations"]
+position = Vector2(250, 450)
 
-[node name="PrinterBPoint" type="Marker2D" parent="Operations"]
-position = Vector2(190, 336)
+[node name="FlowStage4AccessPoint" type="Marker2D" parent="Operations"]
+position = Vector2(250, 450)
 
-[node name="BeltStartPoint" type="Marker2D" parent="Operations"]
+[node name="FlowHack5Point" type="Marker2D" parent="Operations"]
+position = Vector2(170, 270)
+
+[node name="FlowHack6Point" type="Marker2D" parent="Operations"]
+position = Vector2(170, 398)
+
+[node name="ReceivingA01Point" type="Marker2D" parent="Operations"]
+position = Vector2(220, 325)
+
+[node name="ReceivingA02Point" type="Marker2D" parent="Operations"]
+position = Vector2(220, 358)
+
+[node name="BeltStartPoint" type="Marker2D" parent="Operations" unique_id=1688088655]
 position = Vector2(255, 358)
 
-[node name="FisherAPoint" type="Marker2D" parent="Operations"]
+[node name="FisherAPoint" type="Marker2D" parent="Operations" unique_id=436766199]
 position = Vector2(315, 416)
 
-[node name="FisherBPoint" type="Marker2D" parent="Operations"]
+[node name="FisherBPoint" type="Marker2D" parent="Operations" unique_id=2044884733]
 position = Vector2(505, 416)
 
-[node name="FisherCPoint" type="Marker2D" parent="Operations"]
+[node name="FisherCPoint" type="Marker2D" parent="Operations" unique_id=1084329666]
 position = Vector2(695, 416)
 
-[node name="FishingStageAOrigin" type="Marker2D" parent="Operations"]
+[node name="FishingStageAOrigin" type="Marker2D" parent="Operations" unique_id=1298360773]
 position = Vector2(340, 417)
 
-[node name="FishingStageBOrigin" type="Marker2D" parent="Operations"]
+[node name="FishingStageBOrigin" type="Marker2D" parent="Operations" unique_id=622474448]
 position = Vector2(530, 417)
 
-[node name="FishingStageCOrigin" type="Marker2D" parent="Operations"]
+[node name="FishingStageCOrigin" type="Marker2D" parent="Operations" unique_id=874821555]
 position = Vector2(720, 417)
 
-[node name="FishingAccessA" type="Marker2D" parent="Operations"]
+[node name="FishingAccessA" type="Marker2D" parent="Operations" unique_id=1952054504]
 position = Vector2(295, 430)
 
-[node name="FishingAccessB" type="Marker2D" parent="Operations"]
+[node name="FishingAccessB" type="Marker2D" parent="Operations" unique_id=855596956]
 position = Vector2(485, 430)
 
-[node name="FishingAccessC" type="Marker2D" parent="Operations"]
+[node name="FishingAccessC" type="Marker2D" parent="Operations" unique_id=1789318426]
 position = Vector2(675, 430)
 
-[node name="CageAccessA" type="Marker2D" parent="Operations"]
+[node name="CageAccessA" type="Marker2D" parent="Operations" unique_id=563803372]
 position = Vector2(345, 480)
 
-[node name="CageAccessB" type="Marker2D" parent="Operations"]
+[node name="CageAccessB" type="Marker2D" parent="Operations" unique_id=144552114]
 position = Vector2(550, 480)
 
-[node name="CageAccessC" type="Marker2D" parent="Operations"]
+[node name="CageAccessC" type="Marker2D" parent="Operations" unique_id=1450424693]
 position = Vector2(755, 480)
 
-[node name="GoalkeeperPoint" type="Marker2D" parent="Operations"]
+[node name="GoalkeeperPoint" type="Marker2D" parent="Operations" unique_id=50283265]
 position = Vector2(868, 310)
 
-[node name="Actors" type="Node2D" parent="Operations"]
+[node name="Actors" type="Node2D" parent="Operations" unique_id=1590896956]
 
-[node name="Obstacles" type="Node2D" parent="Operations"]
+[node name="Obstacles" type="Node2D" parent="Operations" unique_id=2066217465]
 
+[node name="HUD" type="CanvasLayer" parent="." unique_id=1858373081]
+process_mode = 3
+layer = 10
+script = ExtResource("3_hud")

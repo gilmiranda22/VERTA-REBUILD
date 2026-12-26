@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="WorkerCharacterModel" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/worker_character_model.gd" id="1_model"]
+[ext_resource type="Texture2D" path="res://assets/workers/male_atlas.png" id="2_sheet"]
+
+[resource]
+script = ExtResource("1_model")
+model_id = "logistics_male"
+display_name = "Funcionário de logística"
+sprite_sheet = ExtResource("2_sheet")
