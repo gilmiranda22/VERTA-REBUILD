@@ -36,10 +36,10 @@ position = Vector2(100, 140)
 position = Vector2(175, 140)
 
 [node name="FlowStage3AccessPoint" type="Marker2D" parent="Operations"]
-position = Vector2(250, 450)
+position = Vector2(100, 500)
 
 [node name="FlowStage4AccessPoint" type="Marker2D" parent="Operations"]
-position = Vector2(250, 450)
+position = Vector2(235, 450)
 
 [node name="FlowHack5Point" type="Marker2D" parent="Operations"]
 position = Vector2(170, 270)
@@ -93,7 +93,13 @@ position = Vector2(550, 480)
 position = Vector2(755, 480)
 
 [node name="GoalkeeperPoint" type="Marker2D" parent="Operations" unique_id=50283265]
-position = Vector2(868, 310)
+position = Vector2(900, 410)
+
+[node name="GoalkeeperRollerPoint" type="Marker2D" parent="Operations"]
+position = Vector2(845, 343)
+
+[node name="GoalkeeperRollerAccessPoint" type="Marker2D" parent="Operations"]
+position = Vector2(900, 405)
 
 [node name="Actors" type="Node2D" parent="Operations" unique_id=1590896956]
 
@@ -103,3 +109,4 @@ position = Vector2(868, 310)
 process_mode = 3
 layer = 10
 script = ExtResource("3_hud")
+
