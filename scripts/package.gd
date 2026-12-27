@@ -1,10 +1,15 @@
 class_name VertaPackage
 extends Node2D
 
+const STATUS_TO_STATION := "a caminho da estação"
+const STATUS_TO_DISPATCH := "para despachar"
+const STATUS_IN_CART := "no carrinho"
+
 var package_id := 0
 var route := "A1"
 var on_pallet := false
 var labelled := false
+var status := STATUS_TO_STATION
 
 func configure(id: int, assigned_route: String) -> void:
 	package_id = id
@@ -36,4 +41,5 @@ func _draw() -> void:
 			route_color = Color("#26B95E")
 		draw_rect(Rect2(tag.position, Vector2(3, tag.size.y)), route_color)
 		draw_string(font, tag.position + Vector2(5, 8), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color.WHITE)
+
 
