@@ -14,6 +14,7 @@ const CAMERA_ZOOM_STEP := 0.1
 const WAREHOUSE_ATLAS := preload("res://assets/warehouse_atlas.png")
 
 var _time := 0.0
+var _dragging_camera := false
 @onready var _camera: Camera2D = $Camera2D
 
 
@@ -31,14 +32,28 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed:
+	if event is InputEventMouseButton:
 		var mouse_button := event as InputEventMouseButton
+		if mouse_button.button_index == MOUSE_BUTTON_LEFT:
+			_dragging_camera = mouse_button.pressed
+			get_viewport().set_input_as_handled()
+			return
+		if not mouse_button.pressed:
+			return
 		if mouse_button.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_set_camera_zoom(_camera.zoom.x + CAMERA_ZOOM_STEP)
 			get_viewport().set_input_as_handled()
 		elif mouse_button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_set_camera_zoom(_camera.zoom.x - CAMERA_ZOOM_STEP)
 			get_viewport().set_input_as_handled()
+		return
+
+	if event is InputEventMouseMotion and _dragging_camera:
+		var mouse_motion := event as InputEventMouseMotion
+		_camera.position -= mouse_motion.relative / _camera.zoom.x
+		_camera.position.x = clampf(_camera.position.x, 30.0, 1250.0)
+		_camera.position.y = clampf(_camera.position.y, 30.0, 690.0)
+		get_viewport().set_input_as_handled()
 
 
 func _set_camera_zoom(value: float) -> void:
@@ -119,22 +134,27 @@ func _draw() -> void:
 	draw_area(Rect2(710, 405, 95, 50), Color("#626D76"), "STAGE PESCA C", "CAPACIDADE: 10")
 
 	# GAIOLAS DE SEPARACAO
-	draw_route_cages(190, 500, "A")
-	draw_route_cages(395, 500, "B")
-	draw_route_cages(600, 500, "C")
+	draw_route_cages(190, 520, "A")
+	draw_route_cages(395, 520, "B")
+	draw_route_cages(600, 520, "C")
 
-	# GOLEIRO
-	draw_area(Rect2(855, 300, 105, 75), Color("#26B95E"), "GOLEIRO", "ULTIMA BARREIRA")
+	# MESA DE ROLETES DO GOLEIRO
+	var berenice_rect := Rect2(835, 322, 120, 64)
+	draw_area(berenice_rect, Color("#52616B"), "BERENICE DO", "GOLEIRO")
+	for roller_y in [343.0, 356.0, 369.0]:
+		draw_line(Vector2(843, roller_y), Vector2(947, roller_y), Color("#B9C5C8", 0.8), 3.0)
+		draw_line(Vector2(843, roller_y + 3), Vector2(947, roller_y + 3), Color("#1F292D", 0.9), 1.0)
 
-	# GAIOLAS DO GOLEIRO
-	for i in range(3):
-		draw_area(Rect2(990, 295 + i * 105, 85, 75), Color("#0EA3DC"), "SAIDA", str(i + 1))
+	# GAIOLAS ILIMITADAS DO GOLEIRO, UMA POR PREFIXO DE ROTA
+	for index in range(3):
+		var route_letter: String = ["A", "B", "C"][index]
+		draw_area(Rect2(1015, 295 + index * 105, 85, 75), Color("#236E69"), "GAIOLA " + route_letter, "SEM LIMITE")
 
 	# ESTACIONAMENTO DE EXPEDICAO (vagas)
-	draw_area(Rect2(1100, 90, 125, 490), Color("#E79AB8"), "EXPEDICAO", "")
+	draw_area(Rect2(1120, 90, 105, 490), Color("#E79AB8"), "EXPEDICAO", "")
 	for i in range(5):
 		var y := 150.0 + i * 86.0
-		draw_line(Vector2(1112, y), Vector2(1213, y), Color(1, 1, 1, 0.35), 2.0)
+		draw_line(Vector2(1132, y), Vector2(1213, y), Color(1, 1, 1, 0.35), 2.0)
 
 
 func _draw_text(text: String, pos: Vector2, size: int, color: Color) -> void:
@@ -292,3 +312,4 @@ func draw_route_cages(x: float, y: float, route: String) -> void:
 			var pill := Rect2(cage_x + (42.0 - w - 8.0) * 0.5, cage_y + 38, w + 8.0, 15)
 			draw_rect(pill, Color(0, 0, 0, 0.35))
 			draw_string(font, pill.position + Vector2(4, 12), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+
