@@ -6,7 +6,9 @@ const PALLET_SCENE := preload("res://scenes/pallet.tscn")
 const MALE_WORKER_MODEL := preload("res://resources/worker_male.tres") as WorkerCharacterModel
 const FEMALE_WORKER_MODEL := preload("res://resources/worker_female.tres") as WorkerCharacterModel
 const ROUTES := ["A1", "A2", "A3", "A4", "A5", "A6", "B1", "B2", "B3", "B4", "B5", "B6", "C1", "C2", "C3", "C4", "C5", "C6"]
-const CAGE_ORIGINS := {"A": Vector2(190, 500), "B": Vector2(395, 500), "C": Vector2(600, 500)}
+const CAGE_ORIGINS := {"A": Vector2(190, 520), "B": Vector2(395, 520), "C": Vector2(600, 520)}
+const GOALKEEPER_CAGE_ORIGINS := {"A": Vector2(1015, 295), "B": Vector2(1015, 400), "C": Vector2(1015, 505)}
+const PLACEMENT_PROXIMITY := 42.0
 
 const TOTAL_PALLETS := 10
 const PACKAGES_PER_PALLET := 20
@@ -15,6 +17,7 @@ const STAGE_IN_SLOT_COUNT := 4
 const FISHING_STAGE_CAPACITY_PER_ROUTE := 10
 const CONVEYOR_SPEED := 72.0
 const CONVEYOR_END_X := 835.0
+const GOALKEEPER_SERVICE_TIME := 1.0 / 1.2
 const FISHER_SERVICE_TIME := 0.8
 const INDUCTION_PACKAGE_TIME := 1.5
 const RECEIVING_TRANSFER_TIME := 0.5
@@ -37,13 +40,17 @@ const PALLET_JACK_CLEARANCE := 18.0
 @onready var _fishing_access_points: Dictionary = {"A": $FishingAccessA, "B": $FishingAccessB, "C": $FishingAccessC}
 @onready var _cage_access_points: Dictionary = {"A": $CageAccessA, "B": $CageAccessB, "C": $CageAccessC}
 @onready var _goalkeeper_point: Marker2D = $GoalkeeperPoint
+@onready var _goalkeeper_roller_point: Marker2D = $GoalkeeperRollerPoint
+@onready var _goalkeeper_roller_access_point: Marker2D = $GoalkeeperRollerAccessPoint
 
 var _dock_queue: Array[VertaPallet] = []
+var _package_registry: Array[VertaPackage] = []
 var _reserved_pallets: Array[VertaPallet] = []
 var _flowhack_queues: Array = [[], []]
 var _belt_packages: Array[VertaPackage] = []
 var _fishing_queues: Dictionary = {"A": [], "B": [], "C": []}
 var _goalkeeper_packages: Array[VertaPackage] = []
+var _goalkeeper_cage_counts: Dictionary = {"A": 0, "B": 0, "C": 0}
 var _cage_counts: Dictionary = {}
 var _pallet_stage_slots: Dictionary = {}
 var _stage_slot_reservations: Dictionary = {}
@@ -71,6 +78,7 @@ func _ready() -> void:
 	var unloader_03 := _create_worker("A03 INDUCAO 3/4", Color("#9B65C8"), _pallet_stage_access_points[2].global_position)
 	var receiving_a01 := _create_worker("A01 RECEBIMENTO", Color("#4D92C5"), _receiving_points[0].global_position)
 	var receiving_a02 := _create_worker("A02 RECEBIMENTO", Color("#4D92C5"), _receiving_points[1].global_position)
+	var goalkeeper := _create_worker("GOLEIRO", Color("#D98935"), _goalkeeper_point.global_position)
 
 	for route_letter in ["A", "B", "C"]:
 		var fisher := _create_worker("PESCADOR " + route_letter, Color("#36A487"), _fisher_points[route_letter].global_position)
@@ -85,6 +93,7 @@ func _ready() -> void:
 	Callable(self, "_run_unloader_loop").call_deferred(unloader_03, [2, 3], 1)
 	Callable(self, "_run_receiving_loop").call_deferred(receiving_a01, 0)
 	Callable(self, "_run_receiving_loop").call_deferred(receiving_a02, 1)
+	Callable(self, "_run_goalkeeper_loop").call_deferred(goalkeeper)
 	_spawn_pallet()
 
 func _process(delta: float) -> void:
@@ -104,8 +113,11 @@ func _create_collision_boxes() -> void:
 		Rect2(240, 335, 595, 46),
 		Rect2(330, 405, 95, 50),
 		Rect2(520, 405, 95, 50),
-		Rect2(710, 405, 95, 50)
+		Rect2(710, 405, 95, 50),
+		Rect2(835, 335, 120, 46)
 	]
+	for origin_value in GOALKEEPER_CAGE_ORIGINS.values():
+		blocked_areas.append(Rect2(origin_value, Vector2(85, 75)))
 	for origin_value in CAGE_ORIGINS.values():
 		var origin: Vector2 = origin_value
 		for row in range(2):
@@ -195,6 +207,16 @@ func _walk_worker(worker: VertaWorker, target: Vector2) -> void:
 		path.append(target)
 	await worker.walk_path(path)
 
+func _worker_adjacent_to_rect(worker: VertaWorker, rect: Rect2) -> bool:
+	var worker_local_position := to_local(worker.global_position)
+	if rect.has_point(worker_local_position):
+		return false
+	var nearest_point := Vector2(
+		clampf(worker_local_position.x, rect.position.x, rect.end.x),
+		clampf(worker_local_position.y, rect.position.y, rect.end.y)
+	)
+	return worker_local_position.distance_to(nearest_point) <= PLACEMENT_PROXIMITY
+
 func _world_to_grid(point: Vector2) -> Vector2i:
 	var cell := Vector2i(
 		floori((point.x - GRID_OFFSET.x) / GRID_CELL_SIZE),
@@ -239,6 +261,7 @@ func _spawn_pallet() -> void:
 		var package := PACKAGE_SCENE.instantiate() as VertaPackage
 		package.configure(_next_package_id, _route_for_package(_next_package_id))
 		_next_package_id += 1
+		_package_registry.append(package)
 		pallet.add_package(package)
 
 	_dock_queue.append(pallet)
@@ -257,13 +280,26 @@ func get_stats() -> Dictionary:
 		"packages_on_belt": _belt_packages.size(),
 		"packages_fishing": fishing_total,
 		"packages_goalkeeper": _goalkeeper_packages.size(),
+		"packages_sorted_by_goalkeeper": int(_goalkeeper_cage_counts["A"]) + int(_goalkeeper_cage_counts["B"]) + int(_goalkeeper_cage_counts["C"]),
+		"goalkeeper_cage_counts": _goalkeeper_cage_counts.duplicate(),
 		"cage_counts": _cage_counts.duplicate(),
-		"complete": _pallets_processed >= TOTAL_PALLETS and _belt_packages.is_empty() and fishing_total == 0 and _flowhack_queues[0].is_empty() and _flowhack_queues[1].is_empty() and _packages_to_cages + _goalkeeper_packages.size() >= TOTAL_PALLETS * PACKAGES_PER_PALLET,
+		"complete": _pallets_processed >= TOTAL_PALLETS and _belt_packages.is_empty() and fishing_total == 0 and _flowhack_queues[0].is_empty() and _flowhack_queues[1].is_empty() and _packages_to_cages + _goalkeeper_packages.size() + int(_goalkeeper_cage_counts["A"]) + int(_goalkeeper_cage_counts["B"]) + int(_goalkeeper_cage_counts["C"]) >= TOTAL_PALLETS * PACKAGES_PER_PALLET,
 	}
 
 func _route_for_package(package_id: int) -> String:
 	# A permutação distribui os 18 destinos e preserva os exemplos 032 -> B2 e 345 -> A3.
 	return ROUTES[(package_id * 7 + 17) % ROUTES.size()]
+
+func get_package_status_groups() -> Dictionary:
+	var groups := {
+		VertaPackage.STATUS_TO_STATION: [],
+		VertaPackage.STATUS_TO_DISPATCH: [],
+		VertaPackage.STATUS_IN_CART: []
+	}
+	for package in _package_registry:
+		if is_instance_valid(package) and groups.has(package.status):
+			groups[package.status].append("%03d · %s" % [package.package_id, package.route])
+	return groups
 
 func _run_pallet_mover_loop(worker: VertaWorker) -> void:
 	while true:
@@ -283,7 +319,12 @@ func _run_pallet_mover_loop(worker: VertaWorker) -> void:
 		worker.carry(pallet, Vector2(30, -5))
 
 		var destination := _pallet_stage_points[stage_slot].global_position
-		await _walk_worker(worker, _pallet_stage_access_points[stage_slot].global_position)
+		var stage_rect := _stage_slot_rect(stage_slot)
+		var stage_access := _pallet_stage_access_points[stage_slot].global_position
+		await _walk_worker(worker, stage_access)
+		while not _worker_adjacent_to_rect(worker, stage_rect):
+			await get_tree().create_timer(0.15).timeout
+			await _walk_worker(worker, stage_access)
 		worker.drop(pallet, _actors, destination)
 		pallet.set_meta("stage_slot", stage_slot)
 		_pallet_stage_slots[stage_slot] = pallet
@@ -345,6 +386,7 @@ func _run_receiving_loop(worker: VertaWorker, flowhack_index: int) -> void:
 		worker.carry(package, Vector2(0, -14))
 		await worker.play_action("scan_package", RECEIVING_TRANSFER_TIME)
 		package.labelled = true
+		package.status = VertaPackage.STATUS_TO_DISPATCH
 		package.queue_redraw()
 		worker.drop(package, _actors, _belt_start.global_position)
 		_belt_packages.append(package)
@@ -368,9 +410,9 @@ func _move_packages_on_belt(delta: float) -> void:
 			package.global_position.x = minf(package.global_position.x + CONVEYOR_SPEED * delta, CONVEYOR_END_X)
 		if package.global_position.x >= CONVEYOR_END_X:
 			_belt_packages.erase(package)
-			var goalkeeper_slot := _goalkeeper_packages.size() % 20
+			var goalkeeper_slot := _goalkeeper_packages.size() % 8
 			package.scale = Vector2(0.65, 0.65)
-			package.global_position = _goalkeeper_point.global_position + Vector2((goalkeeper_slot % 5) * 16.0, floori(float(goalkeeper_slot) / 5.0) * 14.0)
+			package.global_position = _goalkeeper_roller_point.global_position + Vector2((goalkeeper_slot % 4) * 18.0, floori(float(goalkeeper_slot) / 4.0) * 15.0)
 			_goalkeeper_packages.append(package)
 
 func _run_fisher_delivery(package: VertaPackage, route_letter: String) -> void:
@@ -387,6 +429,28 @@ func _run_fisher_delivery(package: VertaPackage, route_letter: String) -> void:
 	_fishing_queues[route_letter].append(package)
 	_fisher_busy[route_letter] = false
 
+func _run_goalkeeper_loop(worker: VertaWorker) -> void:
+	while true:
+		if _goalkeeper_packages.is_empty():
+			await get_tree().create_timer(0.15).timeout
+			continue
+
+		await _walk_worker(worker, _goalkeeper_roller_access_point.global_position)
+		var package: VertaPackage = _goalkeeper_packages.pop_front()
+		worker.carry(package, Vector2(22, -10))
+		var route_letter := package.route.substr(0, 1)
+		var cage_rect := _goalkeeper_cage_rect(route_letter)
+		var cage_access := _goalkeeper_cage_access_position(route_letter)
+		await _walk_worker(worker, cage_access)
+		while not _worker_adjacent_to_rect(worker, cage_rect):
+			await get_tree().create_timer(0.15).timeout
+			await _walk_worker(worker, cage_access)
+		await worker.play_action("scan_cage", GOALKEEPER_SERVICE_TIME)
+		var stored_count := int(_goalkeeper_cage_counts[route_letter])
+		worker.drop(package, _actors, _goalkeeper_cage_package_position(route_letter, stored_count))
+		package.scale = Vector2(0.55, 0.55)
+		_goalkeeper_cage_counts[route_letter] = stored_count + 1
+
 func _run_aggregator_loop(worker: VertaWorker, route_letter: String) -> void:
 	while true:
 		var package := _take_fishing_package(route_letter)
@@ -397,11 +461,18 @@ func _run_aggregator_loop(worker: VertaWorker, route_letter: String) -> void:
 		await _walk_worker(worker, _fishing_access_points[route_letter].global_position)
 		worker.carry(package, Vector2(22, -10))
 		var fishing_slot := int(package.get_meta("fishing_slot", -1))
-		_fishing_stage_slots[route_letter].erase(fishing_slot)
 		var cage_position := _cage_position(package.route, int(_cage_counts[package.route]))
-		await _walk_worker(worker, _cage_access_points[route_letter].global_position)
+		var cage_rect := _cage_rect(package.route)
+		var cage_access := _cage_front_access_position(package.route)
+		await _walk_worker(worker, cage_access)
+		while not _worker_adjacent_to_rect(worker, cage_rect):
+			await get_tree().create_timer(0.15).timeout
+			await _walk_worker(worker, cage_access)
 		await worker.play_action("scan_cage", 0.55)
+		if package.route.substr(0, 1) == route_letter:
+			package.status = VertaPackage.STATUS_IN_CART
 		worker.drop(package, _actors, cage_position)
+		_fishing_stage_slots[route_letter].erase(fishing_slot)
 		package.scale = Vector2(0.65, 0.65)
 		_cage_counts[package.route] += 1
 		_packages_to_cages += 1
@@ -426,12 +497,37 @@ func _fishing_stage_position(route_letter: String, slot: int) -> Vector2:
 	var origin: Marker2D = _fishing_stage_origins[route_letter]
 	return origin.global_position + Vector2(column * 17.0, row * 19.0)
 
-func _cage_position(route: String, package_index: int) -> Vector2:
+func _cage_rect(route: String) -> Rect2:
 	var route_letter := route.substr(0, 1)
 	var route_number := int(route.substr(1, 1)) - 1
 	var route_origin: Vector2 = CAGE_ORIGINS[route_letter]
 	var column := route_number % 3
 	var row := floori(float(route_number) / 3.0)
+	return Rect2(route_origin + Vector2(column * 48.0, row * 65.0), Vector2(42, 55))
+
+func _cage_front_access_position(route: String) -> Vector2:
+	var rect := _cage_rect(route)
+	if int(route.substr(1, 1)) <= 3:
+		return to_global(Vector2(rect.get_center().x, rect.position.y - 24.0))
+	return to_global(Vector2(rect.get_center().x, rect.end.y + 24.0))
+
+func _cage_position(route: String, package_index: int) -> Vector2:
+	var rect := _cage_rect(route)
 	var package_column := package_index % 3
 	var package_row := floori(float(package_index) / 3.0) % 3
-	return route_origin + Vector2(column * 48.0 + 21.0 + (package_column - 1) * 9.0, row * 65.0 + 27.0 + (package_row - 1) * 12.0)
+	return to_global(rect.get_center() + Vector2((package_column - 1) * 9.0, (package_row - 1) * 12.0))
+
+func _goalkeeper_cage_rect(route_letter: String) -> Rect2:
+	return Rect2(GOALKEEPER_CAGE_ORIGINS[route_letter], Vector2(85, 75))
+
+func _goalkeeper_cage_access_position(route_letter: String) -> Vector2:
+	var rect := _goalkeeper_cage_rect(route_letter)
+	return to_global(Vector2(rect.position.x - 25.0, rect.get_center().y))
+
+func _goalkeeper_cage_package_position(route_letter: String, package_index: int) -> Vector2:
+	var rect := _goalkeeper_cage_rect(route_letter)
+	var slot := package_index % 20
+	var column := slot % 5
+	var row := floori(float(slot) / 5.0)
+	return to_global(rect.position + Vector2(11.0 + column * 14.0, 32.0 + row * 10.0))
+
