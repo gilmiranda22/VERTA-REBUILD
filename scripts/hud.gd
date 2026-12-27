@@ -10,6 +10,7 @@ const TEXT_MAIN := Color("#F2F5F7")
 const TEXT_DIM := Color("#9FB0BC")
 const SPEED_VALUES := [1.0, 2.0, 4.0]
 const ROUTE_CHART_SCRIPT := preload("res://scripts/route_chart.gd")
+const PACKAGE_STATUS_CHART_SCRIPT := preload("res://scripts/package_status_chart.gd")
 const SAMPLE_INTERVAL := 1.0   # s da simulacao entre amostras de throughput
 const RATE_WINDOW := 60.0      # s de simulacao da janela da taxa (pacotes/min)
 
@@ -32,6 +33,13 @@ var _legend_panel: PanelContainer
 var _cage_chips: Dictionary = {}
 var _chart_panel: PanelContainer
 var _chart = null
+var _package_monitor: PanelContainer
+var _package_status_chart: PackageStatusChart
+var _package_status_count_labels: Dictionary = {}
+var _package_status_list_labels: Dictionary = {}
+var _package_chart_mode := "pizza"
+var _package_pie_button: Button
+var _package_columns_button: Button
 var _samples: Array = []  # [{t: float, counts: Dictionary}]
 var _last_sample_t := -999.0
 
@@ -46,6 +54,7 @@ func _ready() -> void:
 	_build_chart_panel()
 	_build_legend()
 	_build_cage_strip()
+	_build_package_monitor()
 	_refresh(true)
 
 
@@ -75,6 +84,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_legend_panel.visible = not _legend_panel.visible
 			KEY_G:
 				_toggle_chart_panel()
+			KEY_TAB:
+				_toggle_package_monitor()
+				get_viewport().set_input_as_handled()
 
 
 # ---------------------------------------------------------------- construcao
@@ -206,7 +218,7 @@ func _build_top_bar() -> void:
 	row.add_child(_belt_value.get_parent())
 	_fishing_value = _stat_box("EM PESCA")
 	row.add_child(_fishing_value.get_parent())
-	_keeper_value = _stat_box("NO GOLEIRO")
+	_keeper_value = _stat_box("NA BERENICE")
 	row.add_child(_keeper_value.get_parent())
 
 	var spacer := Control.new()
@@ -270,6 +282,133 @@ func _build_chart_panel() -> void:
 func _toggle_chart_panel() -> void:
 	if _chart_panel != null:
 		_chart_panel.visible = not _chart_panel.visible
+
+
+func _monitor_panel_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#1B1721")
+	style.border_color = Color("#F58220")
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(7)
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	style.content_margin_top = 10
+	style.content_margin_bottom = 12
+	return style
+
+
+func _build_package_monitor() -> void:
+	_package_monitor = PanelContainer.new()
+	_package_monitor.add_theme_stylebox_override("panel", _monitor_panel_style())
+	_package_monitor.set_anchors_preset(Control.PRESET_CENTER)
+	_package_monitor.offset_left = -570
+	_package_monitor.offset_top = -320
+	_package_monitor.offset_right = 570
+	_package_monitor.offset_bottom = 320
+	_package_monitor.mouse_filter = Control.MOUSE_FILTER_STOP
+	_package_monitor.visible = false
+	add_child(_package_monitor)
+
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	_package_monitor.add_child(content)
+
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 10)
+	content.add_child(header)
+	var title_box := VBoxContainer.new()
+	title_box.add_child(_make_label("MONITOR DE SEPARAÇÃO", 20, TEXT_MAIN))
+	title_box.add_child(_make_label("Pacotes agrupados pelo status atual · atualização ao vivo", 10, TEXT_DIM))
+	header.add_child(title_box)
+	var header_spacer := Control.new()
+	header_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(header_spacer)
+	_package_pie_button = _make_button("Pizza")
+	_package_pie_button.toggle_mode = true
+	_package_pie_button.pressed.connect(_set_package_chart_mode.bind("pizza"))
+	header.add_child(_package_pie_button)
+	_package_columns_button = _make_button("Colunas")
+	_package_columns_button.toggle_mode = true
+	_package_columns_button.pressed.connect(_set_package_chart_mode.bind("colunas"))
+	header.add_child(_package_columns_button)
+	var close_button := _make_button("Fechar · TAB")
+	close_button.pressed.connect(_toggle_package_monitor)
+	header.add_child(close_button)
+	_set_package_chart_mode("pizza")
+
+	var chart_panel := PanelContainer.new()
+	var chart_style := _panel_style()
+	chart_style.border_color = Color("#704522")
+	chart_panel.add_theme_stylebox_override("panel", chart_style)
+	content.add_child(chart_panel)
+	_package_status_chart = PACKAGE_STATUS_CHART_SCRIPT.new() as PackageStatusChart
+	_package_status_chart.custom_minimum_size = Vector2(0, 172)
+	_package_status_chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chart_panel.add_child(_package_status_chart)
+
+	var groups_row := HBoxContainer.new()
+	groups_row.add_theme_constant_override("separation", 10)
+	groups_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	content.add_child(groups_row)
+	var statuses := [
+		[VertaPackage.STATUS_TO_STATION, Color("#F58220")],
+		[VertaPackage.STATUS_TO_DISPATCH, Color("#43A5F5")],
+		[VertaPackage.STATUS_IN_CART, Color("#61C554")]
+	]
+	for entry in statuses:
+		var status: String = entry[0]
+		var color: Color = entry[1]
+		var card := PanelContainer.new()
+		var card_style := _panel_style()
+		card_style.bg_color = Color("#24212C")
+		card_style.border_color = color.darkened(0.35)
+		card.add_theme_stylebox_override("panel", card_style)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		groups_row.add_child(card)
+
+		var card_content := VBoxContainer.new()
+		card_content.add_theme_constant_override("separation", 6)
+		card.add_child(card_content)
+		var group_header := HBoxContainer.new()
+		group_header.add_child(_make_label(status, 13, color))
+		var count_spacer := Control.new()
+		count_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		group_header.add_child(count_spacer)
+		var count_label := _make_label("0", 15, TEXT_MAIN)
+		group_header.add_child(count_label)
+		card_content.add_child(group_header)
+		var separator := HSeparator.new()
+		card_content.add_child(separator)
+		var scroll := ScrollContainer.new()
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		card_content.add_child(scroll)
+		var list_label := _make_label("Nenhum pacote", 11, TEXT_MAIN)
+		list_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		list_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		scroll.add_child(list_label)
+		_package_status_count_labels[status] = count_label
+		_package_status_list_labels[status] = list_label
+
+
+func _toggle_package_monitor() -> void:
+	if _package_monitor != null:
+		_package_monitor.visible = not _package_monitor.visible
+		if _package_monitor.visible:
+			_refresh_package_monitor()
+
+
+func _set_package_chart_mode(mode: String) -> void:
+	_package_chart_mode = mode
+	if _package_pie_button != null:
+		_package_pie_button.button_pressed = mode == "pizza"
+	if _package_columns_button != null:
+		_package_columns_button.button_pressed = mode == "colunas"
+	if _package_status_chart != null:
+		_package_status_chart.chart_mode = mode
+		_package_status_chart.queue_redraw()
 
 
 func _build_legend() -> void:
@@ -402,6 +541,31 @@ func _refresh(_force: bool) -> void:
 
 	_update_chart(elapsed, counts)
 	_update_status(bool(s.get("complete", false)))
+	_refresh_package_monitor()
+
+
+func _refresh_package_monitor() -> void:
+	if _ops == null or not _ops.has_method("get_package_status_groups"):
+		return
+	var groups: Dictionary = _ops.call("get_package_status_groups")
+	var chart_counts := {}
+	for status in _package_status_list_labels.keys():
+		var packages: Array = groups.get(status, [])
+		chart_counts[status] = packages.size()
+		var count_label: Label = _package_status_count_labels[status]
+		count_label.text = str(packages.size())
+		var list_label: Label = _package_status_list_labels[status]
+		if packages.is_empty():
+			list_label.text = "Nenhum pacote"
+		else:
+			var package_lines := ""
+			for package_item in packages:
+				if not package_lines.is_empty():
+					package_lines += "\n"
+				package_lines += str(package_item)
+			list_label.text = package_lines
+	if _package_status_chart != null:
+		_package_status_chart.set_data(chart_counts, _package_chart_mode)
 
 
 func _update_chart(elapsed: float, counts: Dictionary) -> void:
@@ -438,3 +602,4 @@ func _update_chart(elapsed: float, counts: Dictionary) -> void:
 			series[letter].append(Vector2(float(sample["t"]), float(totals[letter])))
 
 	_chart.set_data(counts, rates, series, elapsed)
+
